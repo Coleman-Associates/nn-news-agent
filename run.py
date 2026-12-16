@@ -186,11 +186,24 @@ def corpus_age_hours() -> float | None:
 
     Cheap on purpose: one indexed row, so a run can ask before paying to install Ollama.
     """
-    rows = (sb().table("items").select("fetched_at").in_("source_id", _source_ids())
-            .order("fetched_at", desc=True).limit(1).execute().data)
-    if not rows:
+    ids = _source_ids()
+    try:
+        rows = (sb().table("items").select("fetched_at").in_("source_id", ids)
+                .order("fetched_at", desc=True).limit(1).execute().data)
+        newest = rows[0].get("fetched_at") if rows else None
+    except Exception as ex:  # noqa: BLE001
+        # A statement timeout on `items` (Postgres 57014) used to kill the whole run here, before
+        # anything was drafted or published. `sources` is ~150 rows and ingest stamps
+        # last_polled_at on every source it reads, so it answers "were the feeds read lately?"
+        # nearly as well -- and cannot time out.
+        print(f"corpus-age: items query failed ({ex}); using sources.last_polled_at", file=sys.stderr)
+        rows = (sb().table("sources").select("last_polled_at").in_("id", ids)
+                .not_.is_("last_polled_at", "null")
+                .order("last_polled_at", desc=True).limit(1).execute().data)
+        newest = rows[0].get("last_polled_at") if rows else None
+    if not newest:
         return None
-    when = _parse_dt(rows[0].get("fetched_at"))
+    when = _parse_dt(newest)
     if not when:
         return None
     if when.tzinfo is None:                  # naive means UTC -- see drafted_today()

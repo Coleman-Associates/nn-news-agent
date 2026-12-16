@@ -137,7 +137,13 @@ jobs:
         run: |
           set -uo pipefail
           pip install -r requirements.txt
-          age=$(python run.py --corpus-age 2>/dev/null | tail -1)
+          age=$(python run.py --corpus-age 2>"$RUNNER_TEMP/age.err" | tail -1) || true
+          # Never hide why this failed again: the reason used to go to /dev/null.
+          [ -s "$RUNNER_TEMP/age.err" ] && tail -5 "$RUNNER_TEMP/age.err"
+          if [ -z "$age" ]; then
+            echo "::warning::could not read the corpus age from Supabase; treating it as stale"
+            age=99999
+          fi
           echo "newest item fetched ${age}h ago; threshold ${INGEST_IF_OLDER_THAN_H}h"
           echo "age=$age" >> "$GITHUB_OUTPUT"
           if [ "${{ inputs.force }}" = "true" ]; then
