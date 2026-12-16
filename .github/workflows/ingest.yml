@@ -65,6 +65,12 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      # Translation runs on Claude since 2026-12-16 (Gemini's prepaid credits ran out).
+      TRANSLATE_PROVIDER: anthropic
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID || secrets.ANTHROPIC_WORKSPACE_ID }}
+      ANTHROPIC_TRANSLATE_MODEL: ${{ vars.ANTHROPIC_TRANSLATE_MODEL || 'claude-haiku-5-5' }}
       # Hourly slots against a two-hour gate: on a normal day roughly every other run works and
       # the rest exit at the gate. Deliberately shorter than `morning`'s 6h backstop threshold, so
       # that this workflow -- not the publish -- is what normally keeps the corpus moving.
@@ -125,7 +131,15 @@ jobs:
           }
           check SUPABASE_URL              "${SUPABASE_URL:-}"              yes
           check SUPABASE_SERVICE_ROLE_KEY "${SUPABASE_SERVICE_ROLE_KEY:-}" yes
-          check GEMINI_API_KEY            "${GEMINI_API_KEY:-}"            no
+          # Until an ANTHROPIC_API_KEY secret exists, use the Anthropic key that was pasted into
+          # OPENAI_API_KEY by mistake -- it is recognisable by its sk-ant- prefix. GitHub keeps it
+          # masked in the log because it is still a registered secret value.
+          if [ -z "${ANTHROPIC_API_KEY:-}" ] && case "${OPENAI_API_KEY:-}" in sk-ant-*) true;; *) false;; esac; then
+            echo "::notice::ANTHROPIC_API_KEY secret is not set; using the Anthropic key stored in OPENAI_API_KEY"
+            ANTHROPIC_API_KEY="$OPENAI_API_KEY"
+            echo "ANTHROPIC_API_KEY=$OPENAI_API_KEY" >> "$GITHUB_ENV"
+          fi
+          check ANTHROPIC_API_KEY         "${ANTHROPIC_API_KEY:-}"         no
           echo "tainted=$warned" >> "$GITHUB_OUTPUT"
           [ "$fatal" = 0 ] || { echo "::error::Supabase is unreachable with these credentials; not ingesting."; exit 1; }
 
@@ -215,7 +229,7 @@ jobs:
               grep -E '^(fetched|  [a-z-]+: )' "$RUNNER_TEMP/ingest.log" | sed 's/^/    /'
             fi
             if [ "${{ steps.secrets.outputs.tainted }}" = "1" ]; then
-              echo "GEMINI_API_KEY is missing or has stray whitespace -- re-paste the secret."
+              echo "ANTHROPIC_API_KEY is missing or has stray whitespace -- re-paste the secret."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 

@@ -99,6 +99,8 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       # Only needed when the key is organisation-wide rather than scoped to one workspace.
       ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID || secrets.ANTHROPIC_WORKSPACE_ID }}
+      TRANSLATE_PROVIDER: anthropic
+      ANTHROPIC_TRANSLATE_MODEL: ${{ vars.ANTHROPIC_TRANSLATE_MODEL || 'claude-haiku-5-5' }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # Wrangler works out the account by listing accounts, and a Pages-scoped token sees none --
       # it returns success with an empty list, so the error is "Failed to automatically retrieve

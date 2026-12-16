@@ -6,7 +6,7 @@ Northern Sami) original stays canonical, because it is what the beats are embedd
 what the ethics screens read. English is additive, for the reader of the archive index.
 
     TRANSLATE=0                 switch it off entirely
-    TRANSLATE_PROVIDER=gemini   which registered provider does the work
+    TRANSLATE_PROVIDER=anthropic which registered provider does the work (gemini until 2026-12-16)
     TRANSLATE_BODY_CHARS=8000   per-item body cap (matches enrich's own cap, so nothing extra
                                 is lost; lower it to trade fidelity for cost)
     TRANSLATE_BATCH_CHARS=12000 input characters per model call
@@ -25,7 +25,7 @@ from typing import Any, Iterator
 from core import registry
 
 ENABLED = os.environ.get("TRANSLATE", "1") != "0"
-PROVIDER = os.environ.get("TRANSLATE_PROVIDER", "gemini")
+PROVIDER = os.environ.get("TRANSLATE_PROVIDER", "anthropic")
 BODY_CHARS = int(os.environ.get("TRANSLATE_BODY_CHARS", "8000"))
 # 2500, measured rather than guessed. Against gemini-3.6-flash on 2026-09-15: ~300 chars and
 # ~2000 chars both returned in ~3.8s, while ~8000 chars did not return inside 40s at all. Latency
