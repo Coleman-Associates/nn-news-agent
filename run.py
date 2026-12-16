@@ -887,7 +887,7 @@ if __name__ == "__main__":
                 print(f"  {pid:20s} scheduled {hour:02d}:xx  "
                       f"{'already written today' if drafted_today(pid, a.newsroom) else 'WOULD DRAFT'}")
             raise SystemExit(0)
-        failed, drafted, skipped = [], [], []
+        failed, drafted, skipped, pending = [], [], [], []
         for pid, _ in due:
             if drafted_today(pid, a.newsroom):
                 skipped.append(pid); print(f"skip: {pid} already has a report for today (Oslo)")
@@ -895,10 +895,16 @@ if __name__ == "__main__":
             try:
                 run_product(pid, a.newsroom); drafted.append(pid)
             except Exception as e:
+                if type(e).__name__ == "RelayPending":
+                    # Not a failure: the step is waiting in relay_calls for the scheduled Claude
+                    # session, which answers it and runs this again (SESSION_DRAFTING.md).
+                    pending.append(pid); print(f"PENDING: {pid}: {e}")
+                    continue
                 # One desk must never cost the others. A dry Gemini balance used to take down
                 # whatever came after it in the list.
                 failed.append(pid); print(f"FAILED: {pid}: {type(e).__name__}: {e}")
         print(f"due: {len(due)} | drafted: {len(drafted)} | already done: {len(skipped)} "
+              f"| pending: {len(pending)} "
               f"| failed: {len(failed)}{' -> ' + ', '.join(failed) if failed else ''}")
         raise SystemExit(1 if failed else 0)
     if a.run:

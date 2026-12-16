@@ -67,6 +67,9 @@ jobs:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       # Translation runs on Claude since 2026-12-16 (Gemini's prepaid credits ran out).
       TRANSLATE_PROVIDER: anthropic
+      # Off unless the API is in use (repo variable DRAFT_PROVIDER=anthropic); otherwise the
+      # scheduled Claude session translates titles (SESSION_DRAFTING.md).
+      TRANSLATE: ${{ vars.DRAFT_PROVIDER == 'anthropic' && '1' || '0' }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
       ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID || secrets.ANTHROPIC_WORKSPACE_ID }}

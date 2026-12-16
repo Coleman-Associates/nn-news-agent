@@ -100,6 +100,13 @@ jobs:
       # Only needed when the key is organisation-wide rather than scoped to one workspace.
       ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID || secrets.ANTHROPIC_WORKSPACE_ID }}
       TRANSLATE_PROVIDER: anthropic
+      # Who writes the pieces. "claude-session" (the default): a scheduled Claude session in the
+      # project answers each model step through the relay_calls table -- no API key, no API bill
+      # (SESSION_DRAFTING.md). Set the repo variable DRAFT_PROVIDER to "anthropic" to use the API.
+      DRAFT_PROVIDER: ${{ vars.DRAFT_PROVIDER || 'claude-session' }}
+      # Translation has no session route inside this job, so it is off unless the API is in use;
+      # the scheduled session translates titles itself.
+      TRANSLATE: ${{ vars.DRAFT_PROVIDER == 'anthropic' && '1' || '0' }}
       ANTHROPIC_TRANSLATE_MODEL: ${{ vars.ANTHROPIC_TRANSLATE_MODEL || 'claude-haiku-5-5' }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # Wrangler works out the account by listing accounts, and a Pages-scoped token sees none --
@@ -343,7 +350,7 @@ jobs:
             echo "The corpus was stale and ingesting here failed, so the feeds have not been read. Drafting used whatever was already stored." >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ -f "$RUNNER_TEMP/draft.log" ]; then
-            grep -E '^(due:|FAILED:|skip:|  [a-z-]+ +scheduled)' "$RUNNER_TEMP/draft.log"               | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY" || true
+            grep -E '^(due:|FAILED:|PENDING:|skip:|  [a-z-]+ +scheduled)' "$RUNNER_TEMP/draft.log"               | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY" || true
           fi
           if [ "${{ steps.secrets.outputs.tainted }}" = "1" ]; then
             echo "A model API key is missing or has stray whitespace -- re-paste the secret." >> "$GITHUB_STEP_SUMMARY"
