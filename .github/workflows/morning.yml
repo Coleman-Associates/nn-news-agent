@@ -94,6 +94,9 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      # Every nord-norge desk drafts with Claude since 2026-12-16 (Gemini credits ran dry; the
+      # OpenAI secret held an Anthropic key). See the credential check for the fallback.
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # Wrangler works out the account by listing accounts, and a Pages-scoped token sees none --
       # it returns success with an empty list, so the error is "Failed to automatically retrieve
@@ -179,8 +182,15 @@ jobs:
           check SUPABASE_SERVICE_ROLE_KEY "${SUPABASE_SERVICE_ROLE_KEY:-}" yes
           check CLOUDFLARE_API_TOKEN      "${CLOUDFLARE_API_TOKEN:-}"      yes
           check CLOUDFLARE_ACCOUNT_ID     "${CLOUDFLARE_ACCOUNT_ID:-}"     yes
-          check GEMINI_API_KEY            "${GEMINI_API_KEY:-}"            no
-          check OPENAI_API_KEY            "${OPENAI_API_KEY:-}"            no
+          # Until an ANTHROPIC_API_KEY secret exists, use the Anthropic key that was pasted into
+          # OPENAI_API_KEY by mistake -- it is recognisable by its sk-ant- prefix. GitHub keeps it
+          # masked in the log because it is still a registered secret value.
+          if [ -z "${ANTHROPIC_API_KEY:-}" ] && case "${OPENAI_API_KEY:-}" in sk-ant-*) true;; *) false;; esac; then
+            echo "::notice::ANTHROPIC_API_KEY secret is not set; using the Anthropic key stored in OPENAI_API_KEY"
+            ANTHROPIC_API_KEY="$OPENAI_API_KEY"
+            echo "ANTHROPIC_API_KEY=$OPENAI_API_KEY" >> "$GITHUB_ENV"
+          fi
+          check ANTHROPIC_API_KEY         "${ANTHROPIC_API_KEY:-}"         no
           echo "tainted=$warned" >> "$GITHUB_OUTPUT"
           [ "$fatal" = 0 ] || { echo "::error::A credential needed to build or deploy is unusable; see above."; exit 1; }
 

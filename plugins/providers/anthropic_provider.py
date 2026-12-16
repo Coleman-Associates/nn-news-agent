@@ -8,14 +8,20 @@ from core.schema import Context, Draft
 
 # Opus by default: the satire desk is the hardest writing task on this engine, and drafting quality
 # is the whole point of routing to Claude at all. Override with MODEL for a cheaper desk.
-MODEL = os.environ.get("MODEL", "claude-opus-5")
+MODEL = os.environ.get("MODEL", "claude-opus-5-5")
+# Opus 5.5 defaults to effort "medium" (Opus 5 defaulted to "high"). Drafting is the whole product,
+# so ask for "high" explicitly; override with ANTHROPIC_EFFORT.
+EFFORT = os.environ.get("ANTHROPIC_EFFORT", "high")
 
 # 3000 was too low and was a truncation bug waiting to happen, not a cost saving. A satire draft is
 # 500-850 words of Bokmål plus the same again in English plus five `sections`, all inside one JSON
 # object -- and _json() ends in json.loads(), so a response cut off at max_tokens does not degrade,
 # it raises JSONDecodeError and loses the run. Anthropic's own guidance is ~16000 for non-streaming
 # requests, which stays inside the SDK's HTTP timeout.
-MAX_TOKENS = int(os.environ.get("ANTHROPIC_MAX_TOKENS", "16000"))
+#
+# Requests now stream (see _json), so the HTTP-timeout reason for 16000 no longer applies. Thinking
+# is always on for Opus 5.5 and counts against max_tokens, so leave generous room.
+MAX_TOKENS = int(os.environ.get("ANTHROPIC_MAX_TOKENS", "64000"))
 
 MEMO_SYSTEM = """You are the ethics desk. You receive a draft and the deterministic ethics screen (flags, clauses,
 memo_schema). Write the memo strictly in memo_schema as JSON and nothing else. Cite the clause id for every flag and
@@ -36,11 +42,18 @@ class AnthropicProvider:
         return self._c
 
     def _json(self, system: str, user: str) -> tuple[dict, dict[str, int]]:
-        # `thinking` is deliberately not passed. Omitting it runs adaptive thinking on the models
-        # this desk uses (Opus 5, Sonnet 5) while staying valid on older ones; passing
-        # {"type": "adaptive"} explicitly would 400 on Haiku, which still takes budget_tokens.
-        r = self._client().messages.create(model=MODEL, max_tokens=MAX_TOKENS, system=system,
-                                           messages=[{"role": "user", "content": user}])
+        # `thinking` is not passed: Opus 5.5 always thinks, and sending {"type": "disabled"} would 400.
+        # Depth is set with effort instead. Streaming keeps a long, thinking-heavy response inside the
+        # SDK's HTTP timeout. `fallbacks: "default"` lets the API re-run a request on another model
+        # if a safety classifier declines it, rather than losing the edition to a false positive.
+        with self._client().beta.messages.stream(
+                model=MODEL, max_tokens=MAX_TOKENS, system=system,
+                messages=[{"role": "user", "content": user}],
+                output_config={"effort": EFFORT},
+                betas=["server-side-fallback-2026-07-01"], fallbacks="default") as stream:
+            r = stream.get_final_message()
+        if r.stop_reason == "refusal":
+            raise RuntimeError(f"{MODEL} declined the request (refusal); no draft written.")
         text = "".join(b.text for b in r.content if b.type == "text").strip()
         text = text.removeprefix("```json").removesuffix("```").strip()
         if r.stop_reason == "max_tokens":

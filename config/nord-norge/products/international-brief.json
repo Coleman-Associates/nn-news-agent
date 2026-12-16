@@ -25,7 +25,7 @@
   },
   "lang": "nb",
   "region": "Internasjonalt",
-  "provider": "gemini",
+  "provider": "anthropic",
   "max_revisions": 0,
   "renderer": "markdown",
   "deliverers": [
