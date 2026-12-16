@@ -38,7 +38,12 @@ class AnthropicProvider:
 
     def _client(self):
         if self._c is None:
-            self._c = anthropic.Anthropic()
+            # An organisation-wide API key (not scoped to one workspace) is rejected with a 400 unless
+            # every request names the workspace. ANTHROPIC_WORKSPACE_ID (wrkspc_...) supplies it; a
+            # workspace-scoped key needs nothing.
+            ws = (os.environ.get("ANTHROPIC_WORKSPACE_ID") or "").strip()
+            self._c = anthropic.Anthropic(
+                default_headers={"anthropic-workspace-id": ws} if ws else None)
         return self._c
 
     def _json(self, system: str, user: str) -> tuple[dict, dict[str, int]]:
