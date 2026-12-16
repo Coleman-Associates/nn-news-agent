@@ -9,7 +9,7 @@
   "overfetch": 20,
   "lang": "nb",
   "region": "Verden",
-  "provider": "gemini",
+  "provider": "anthropic",
   "max_revisions": 0,
   "renderer": "markdown",
   "deliverers": [

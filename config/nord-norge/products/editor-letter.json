@@ -17,8 +17,8 @@
   },
   "lang": "nb",
   "region": "Nord-Norge",
-  "provider": "openai",
-  "_provider_note": "GPT-5, not Gemini. Gemini's prepaid credits run dry most days and take drafting down with them; a letter that silently stops arriving is worse than one written by a second model. ANTHROPIC_API_KEY is empty on this machine, so Claude was not an option (2026-09-30).",
+  "provider": "anthropic",
+  "_provider_note": "Claude since 2026-12-16, like every nord-norge desk. Was GPT-5 (2026-09-30) to escape Gemini's prepaid credits running dry, but the cloud OPENAI_API_KEY never held an OpenAI key, so the letter failed every cloud run.",
   "max_revisions": 0,
   "renderer": "markdown",
   "deliverers": [

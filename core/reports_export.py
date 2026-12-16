@@ -405,10 +405,25 @@ def export_pipeline(sb) -> Path:
             continue
         langs[code] = langs.get(code, 0) + 1
 
-    items = sb.table("items").select("id", count="exact", head=True).execute().count or 0
-    hits = sb.table("hits").select("id", count="exact", head=True).execute().count or 0
-    translated = (sb.table("items").select("id", count="exact", head=True)
-                  .not_.is_("title_en", "null").execute().count or 0)
+    def _count(table: str, translated_only: bool = False) -> int:
+        """Exact count, or the planner's estimate if the exact one times out.
+
+        These are display numbers on the explainer page. An exact count over `items` is a scan of
+        a ~1 GB table, and on 2026-12-15 it hit the 8 s statement timeout and took the whole site
+        build -- and the deploy -- down with it. A close estimate is better than no site.
+        """
+        def q(mode: str):
+            b = sb.table(table).select("id", count=mode, head=True)
+            return b.not_.is_("title_en", "null") if translated_only else b
+        try:
+            return q("exact").execute().count or 0
+        except Exception as ex:  # noqa: BLE001
+            print(f"  pipeline export: exact count of {table} failed ({ex}); using estimate")
+            return q("planned").execute().count or 0
+
+    items = _count("items")
+    hits = _count("hits")
+    translated = _count("items", translated_only=True)
 
     out = {
         "sources": len(srcs),
