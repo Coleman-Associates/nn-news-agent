@@ -1,7 +1,7 @@
 """Claude, answered by a scheduled Claude session instead of the API. No API key, no API bill.
 
 Each model call the pipeline makes becomes a row in `relay_calls` (see the migration
-20261216080000_relay_calls_for_session_drafting.sql and SESSION_DRAFTING.md). If the row already
+20261216202801_relay_calls_for_session_drafting.sql and SESSION_DRAFTING.md). If the row already
 has an answer, it is returned exactly as an API reply would be; if not, the call is recorded and
 RelayPending is raised, which run.py reports as "pending" rather than failed. A Claude session
 answers the open rows and re-runs the workflow, which then gets one step further: draft, memo,
