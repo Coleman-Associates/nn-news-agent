@@ -47,7 +47,7 @@ def _discover_workspace() -> str:
         return ""
     if not live:
         return ""
-    pick = next((w for w in live if (w.name or "").strip().lower() == "default workspace"), None)
+    pick = next((w for w in live if (w.name or "").strip().lower() in ("default", "default workspace")), None)
     pick = pick or sorted(live, key=lambda w: str(w.created_at))[0]
     print(f"anthropic: using workspace {pick.name!r} ({pick.id}) for an organisation-wide key")
     return pick.id
