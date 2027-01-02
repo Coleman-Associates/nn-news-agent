@@ -1,6 +1,7 @@
 """The constant: load → draft → screen → style → memo → gate → (revise once) → render → deliver.
 Stages are looked up by name from the product. The pipeline, not the model, owns the sequence."""
 from __future__ import annotations
+import json, os
 from typing import Any, Callable
 from . import registry
 from .schema import Job, Draft, Report
@@ -16,6 +17,12 @@ def run(job: Job, product: dict[str, Any], store: Callable[[Report], Report] | N
     prov = product.get("provider", "anthropic")
     if isinstance(prov, str):
         prov = {"draft": prov, "memo": prov}
+    # DRAFT_PROVIDER overrides every product at once, e.g. "claude-session" to have a scheduled
+    # Claude session write the pieces instead of an API (plugins/providers/session_provider.py).
+    if os.environ.get("DRAFT_PROVIDER"):
+        prov = {"draft": os.environ["DRAFT_PROVIDER"], "memo": os.environ["DRAFT_PROVIDER"]}
+    # Lets a provider tell two jobs of one product apart (two hits on the same day, say).
+    product = {**product, "_relay_job": json.dumps(job.payload, sort_keys=True, default=str)}
     drafter = registry.get("provider", prov.get("draft", "anthropic"))
     memoist = registry.get("provider", prov.get("memo", prov.get("draft", "anthropic")))
     renderer = registry.get("renderer", product["renderer"])

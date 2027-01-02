@@ -186,11 +186,24 @@ def corpus_age_hours() -> float | None:
 
     Cheap on purpose: one indexed row, so a run can ask before paying to install Ollama.
     """
-    rows = (sb().table("items").select("fetched_at").in_("source_id", _source_ids())
-            .order("fetched_at", desc=True).limit(1).execute().data)
-    if not rows:
+    ids = _source_ids()
+    try:
+        rows = (sb().table("items").select("fetched_at").in_("source_id", ids)
+                .order("fetched_at", desc=True).limit(1).execute().data)
+        newest = rows[0].get("fetched_at") if rows else None
+    except Exception as ex:  # noqa: BLE001
+        # A statement timeout on `items` (Postgres 57014) used to kill the whole run here, before
+        # anything was drafted or published. `sources` is ~150 rows and ingest stamps
+        # last_polled_at on every source it reads, so it answers "were the feeds read lately?"
+        # nearly as well -- and cannot time out.
+        print(f"corpus-age: items query failed ({ex}); using sources.last_polled_at", file=sys.stderr)
+        rows = (sb().table("sources").select("last_polled_at").in_("id", ids)
+                .not_.is_("last_polled_at", "null")
+                .order("last_polled_at", desc=True).limit(1).execute().data)
+        newest = rows[0].get("last_polled_at") if rows else None
+    if not newest:
         return None
-    when = _parse_dt(rows[0].get("fetched_at"))
+    when = _parse_dt(newest)
     if not when:
         return None
     if when.tzinfo is None:                  # naive means UTC -- see drafted_today()
@@ -874,7 +887,7 @@ if __name__ == "__main__":
                 print(f"  {pid:20s} scheduled {hour:02d}:xx  "
                       f"{'already written today' if drafted_today(pid, a.newsroom) else 'WOULD DRAFT'}")
             raise SystemExit(0)
-        failed, drafted, skipped = [], [], []
+        failed, drafted, skipped, pending = [], [], [], []
         for pid, _ in due:
             if drafted_today(pid, a.newsroom):
                 skipped.append(pid); print(f"skip: {pid} already has a report for today (Oslo)")
@@ -882,10 +895,16 @@ if __name__ == "__main__":
             try:
                 run_product(pid, a.newsroom); drafted.append(pid)
             except Exception as e:
+                if type(e).__name__ == "RelayPending":
+                    # Not a failure: the step is waiting in relay_calls for the scheduled Claude
+                    # session, which answers it and runs this again (SESSION_DRAFTING.md).
+                    pending.append(pid); print(f"PENDING: {pid}: {e}")
+                    continue
                 # One desk must never cost the others. A dry Gemini balance used to take down
                 # whatever came after it in the list.
                 failed.append(pid); print(f"FAILED: {pid}: {type(e).__name__}: {e}")
         print(f"due: {len(due)} | drafted: {len(drafted)} | already done: {len(skipped)} "
+              f"| pending: {len(pending)} "
               f"| failed: {len(failed)}{' -> ' + ', '.join(failed) if failed else ''}")
         raise SystemExit(1 if failed else 0)
     if a.run:

@@ -14,8 +14,8 @@
   "lang": "nb",
   "region": "Nord-Norge",
   "provider": {
-    "draft": "gemini",
-    "memo": "gemini"
+    "draft": "anthropic",
+    "memo": "anthropic"
   },
   "max_revisions": 1,
   "renderer": "slack_md",

@@ -13,7 +13,7 @@
   },
   "lang": "nb",
   "region": "Nord-Norge",
-  "provider": "gemini",
+  "provider": "anthropic",
   "max_revisions": 1,
   "renderer": "markdown",
   "deliverers": [
